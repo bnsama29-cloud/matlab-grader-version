@@ -147,7 +147,7 @@
       capturedImages = await captureWholePage();
       capturedAt = Date.now();
       $("question").value = extractQuestionText();
-      dock.hidden = false;
+      dock.hidden = true;
       launcher.textContent = "Questions captured — click Script";
       setStatus("Captured " + capturedImages.length + " screenshot section(s). Now click inside the MATLAB Script editor.");
     } catch (error) {
@@ -223,15 +223,12 @@
     const type = insertIntoEditor(script, lastEditor);
     setStatus(type ? "Inserted into " + type + " editor." : "Editor not detected; use Copy script.", !type);
   };
-  document.addEventListener("focusin", event => {
+  document.addEventListener("pointerdown", event => {
     const editor = findEditorFrom(event.target);
     if (editor && !busy && !capturing) {
       lastEditor = editor;
+      // A pointer click triggers this even if the editor was already focused.
       setTimeout(() => generateFromCapturedPage(editor), 180);
     }
-  }, true);
-  document.addEventListener("pointerdown", event => {
-    const editor = findEditorFrom(event.target);
-    if (editor && !busy && !capturing) lastEditor = editor;
   }, true);
 })();
