@@ -54,11 +54,11 @@
   }
   function getEditorValue(el) {
     try {
-      const monaco = window.monaco?.editor?.getEditors?.().find(e => e.getDomNode?.() === el || el.contains(e.getDomNode?.()));
+      const monaco = window.monaco?.editor?.getEditors?.().find(e => e.hasTextFocus?.() || e.getDomNode?.()?.contains(el) || el.contains?.(e.getDomNode?.()));
       if (monaco) return monaco.getValue();
     } catch (e) {}
-    try { const ace = el.classList.contains("ace_editor") ? (el.env?.editor || window.ace?.edit?.(el)) : null; if (ace) return ace.getValue(); } catch (e) {}
-    try { if (el.CodeMirror) return el.CodeMirror.getValue(); } catch (e) {}
+    try { const aceEl = el.closest?.(".ace_editor") || (el.classList.contains("ace_editor") ? el : null); const ace = aceEl?.env?.editor || (aceEl && window.ace?.edit?.(aceEl)); if (ace) return ace.getValue(); } catch (e) {}
+    try { const cm = el.CodeMirror || el.closest?.(".CodeMirror")?.CodeMirror; if (cm) return cm.getValue(); } catch (e) {}
     const inner = el.querySelector?.(".cm-content");
     if (inner) return inner.innerText || "";
     if (el.matches("textarea")) return el.value || "";
