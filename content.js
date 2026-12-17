@@ -42,6 +42,7 @@
       const editor = childEditorFrom(event.target);
       if (!editor) return;
       focusedEditor = editor;
+      console.info("[MATLAB Study Companion] Script editor pointer detected in embedded frame.");
       window.top.postMessage({ channel: "MATLAB_STUDY_COMPANION", type: "SCRIPT_EDITOR_CLICK" }, "*");
     }, true);
     window.addEventListener("message", event => {
@@ -222,13 +223,12 @@
     lastEditor = editor;
     const images = capturedImages.slice();
     const questionText = $("question").value || extractQuestionText();
-    dock.hidden = true;
+    dock.hidden = false;
     launcher.disabled = true;
-    launcher.textContent = "Gemini: reading " + images.length + " images...";
+    launcher.textContent = "Script click detected — contacting Gemini...";
+    setStatus("Script editor click detected. Sending " + images.length + " captured screenshot section(s) to Gemini...");
+    console.info("[MATLAB Study Companion] Starting Gemini request with " + images.length + " screenshot(s).");
     try {
-      dock.hidden = false;
-      setStatus("Script editor selected. Sending " + images.length + " captured screenshot section(s) to Gemini...");
-      dock.hidden = true;
       launcher.textContent = "Gemini: analysing questions...";
       const prompt = [
         "You are an expert MATLAB tutor. Read every question and instruction from the attached screenshots of this MATLAB Grader assignment. Solve all visible questions in order.",
@@ -274,6 +274,10 @@
   window.addEventListener("message", event => {
     if (event.data?.channel !== "MATLAB_STUDY_COMPANION") return;
     if (event.data.type === "SCRIPT_EDITOR_CLICK") {
+      console.info("[MATLAB Study Companion] Received Script-editor click from embedded frame.");
+      launcher.textContent = "Script click detected — contacting Gemini...";
+      dock.hidden = false;
+      setStatus("Script editor detected in embedded frame. Starting Gemini...");
       window.__matlabCompanionFrameWindow = event.source;
       setTimeout(() => generateFromCapturedPage(null), 180);
     } else if (event.data.type === "SCRIPT_INSERT_RESULT") {
@@ -301,6 +305,10 @@
     const editor = findEditorFrom(event.target);
     if (editor && !busy && !capturing) {
       lastEditor = editor;
+      console.info("[MATLAB Study Companion] Script editor pointer detected in top document.");
+      launcher.textContent = "Script click detected — contacting Gemini...";
+      dock.hidden = false;
+      setStatus("Script editor detected. Starting Gemini...");
       // A pointer click triggers this even if the editor was already focused.
       setTimeout(() => generateFromCapturedPage(editor), 180);
     }
