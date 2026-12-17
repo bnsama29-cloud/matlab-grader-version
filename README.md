@@ -35,3 +35,10 @@ The original `review.js` and `tests/review.test.js` are retained. Run `node --te
 ## Permissions
 
 `storage` stores the Gemini key and model choice; `tabs` captures visible page sections; `sidePanel` provides the optional Chrome side panel; host access is limited to MATLAB Grader and Google's Gemini API.
+
+
+## Version 2.2.0 improvements
+- Editor click detection also runs inside embedded frames, with a message bridge back to the main page.
+- The companion button remains visible and displays capture/generation status.
+- Screenshot capture is limited to six overlapping JPEG viewport captures at reduced quality to reduce request size.
+- The default model is now `gemini-3.8-flash`; the previous Gemini 2.x defaults are outdated. Google's current model documentation lists Gemini 3.8 Flash as a stable general-purpose model. See https://firebase.google.com/docs/ai-logic/models.
