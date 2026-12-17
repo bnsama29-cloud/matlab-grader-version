@@ -1,8 +1,8 @@
 (() => {
-  const editorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
+  const childEditorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
   function childEditorFrom(target) {
     if (!(target instanceof Element)) return null;
-    const editor = target.closest(editorSelector);
+    const editor = target.closest(childEditorSelector);
     if (!editor) return null;
     const r = editor.getBoundingClientRect();
     return r.width > 160 && r.height > 25 ? editor : null;
@@ -93,7 +93,7 @@
     $("status").textContent = message;
     $("status").style.color = error ? "#b91c1c" : "#0369a1";
   };
-  const editorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
+  const childEditorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
   let busy = false;
   let capturing = false;
   let lastEditor = null;
@@ -102,7 +102,7 @@
 
   function findEditorFrom(target) {
     if (!(target instanceof Element) || host.contains(target)) return null;
-    const editor = target.closest(editorSelector);
+    const editor = target.closest(childEditorSelector);
     if (!editor || host.contains(editor)) return null;
     const rect = editor.getBoundingClientRect();
     if (rect.width < 160 || rect.height < 25) return null;
