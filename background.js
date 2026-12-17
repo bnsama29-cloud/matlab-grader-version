@@ -20,7 +20,8 @@ async function runGemini(payload) {
   if (!key) throw new Error("Add your Gemini API key in extension Settings first.");
   const model = settings.geminiModel || "gemini-3.8-flash";
   const parts = [{ text: payload.prompt || "" }];
-  const imageList = payload.imageDataUrls || (payload.imageDataUrl ? [payload.imageDataUrl] : []);\n  for (const imageDataUrl of imageList.slice(0, 8)) {
+  const imageList = payload.imageDataUrls || (payload.imageDataUrl ? [payload.imageDataUrl] : []);
+  for (const imageDataUrl of imageList.slice(0, 8)) {
     const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
     if (!match) continue;
     parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
