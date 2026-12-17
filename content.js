@@ -42,7 +42,6 @@
   const editorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
   let busy = false;
   let lastEditor = null;
-  let lastFocusedEditor = null;
 
   function findEditorFrom(target) {
     if (!(target instanceof Element) || host.contains(target)) return null;
@@ -136,13 +135,14 @@
     if (busy) return;
     busy = true;
     lastEditor = editor;
-    dock.hidden = false;
+    dock.hidden = true; // Keep the companion overlay out of the screenshots.
     launcher.hidden = true;
     $("question").value = extractQuestionText();
     $("answer").value = "";
     setStatus("Capturing page sections. Keep this Grader tab open...");
     try {
       const images = await captureWholePage();
+      dock.hidden = false;
       setStatus("Captured " + images.length + " page section(s). Asking Gemini to solve the visible questions...");
       const prompt = [
         "You are an expert MATLAB tutor. Read every question and instruction from the attached screenshots of a MATLAB Grader assignment page. Solve all visible questions in order.",
@@ -166,6 +166,7 @@
         else setStatus("Could not detect the Grader editor API. The generated script is ready here; use Copy script to paste it.");
       }
     } catch (error) {
+      dock.hidden = false;
       setStatus(error.message || "Could not generate a script.", true);
     } finally {
       busy = false;
@@ -194,10 +195,9 @@
   };
   document.addEventListener("focusin", event => {
     const editor = findEditorFrom(event.target);
-    if (editor && !busy && editor !== lastFocusedEditor) {
-      lastFocusedEditor = editor;
+    if (editor && !busy) {
       lastEditor = editor;
-      // Trigger once when the learner enters the Script editor, not on every cursor click.
+      // focusin fires on entry to the editor, rather than on every cursor click.
       setTimeout(() => generateForEditor(editor), 250);
     }
   }, true);
