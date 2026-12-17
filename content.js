@@ -25,7 +25,7 @@
   dock.className = "dock";
   dock.hidden = true;
   dock.setAttribute("aria-label", "MATLAB Study Companion");
-  dock.innerHTML = `<div class="top"><div><strong>MATLAB Study Companion</strong><div class="muted">Step 1: click the blue button to capture the questions. Step 2: click inside the Script editor to generate and insert the MATLAB code.</div></div><button class="secondary" id="close">Minimize</button></div>
+  dock.innerHTML = `<div class="top"><div><strong>MATLAB Study Companion</strong><div class="muted">Step 1: click the blue button to capture the questions. Step 2: click inside the Script editor to generate and insert the MATLAB code.</div></div><div class="actions"><button class="secondary" id="refresh">Refresh text</button><button class="secondary" id="clear">Clear</button><button class="secondary" id="close">Minimize</button></div></div>
   <div class="grid"><div><b>Captured question text</b><textarea id="question" style="min-height:120px" placeholder="Page text will appear here."></textarea></div>
   <div><b>Generated MATLAB script</b><textarea id="answer" class="answer" placeholder="Generated script appears here."></textarea><div class="actions"><button id="insert">Insert into Script editor</button><button class="secondary" id="copy">Copy script</button></div></div></div><p class="status" id="status" role="status" aria-live="polite">Ready. Click the blue button to capture all question sections.</p>`;
   root.append(style, launcher, dock);
