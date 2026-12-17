@@ -5,7 +5,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "MATLAB_CAPTURE_VISIBLE") {
     const windowId = sender.tab?.windowId;
     if (windowId === undefined) { sendResponse({ error: "Could not identify the Grader tab." }); return; }
-    chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 68 })
+    chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 55 })
       .then(dataUrl => sendResponse({ dataUrl }), error => sendResponse({ error: error.message }));
     return true;
   }
@@ -18,9 +18,10 @@ async function runGemini(payload) {
   const settings = await chrome.storage.sync.get(["geminiApiKey", "geminiModel"]);
   const key = (settings.geminiApiKey || "").trim();
   if (!key) throw new Error("Add your Gemini API key in extension Settings first.");
-  const model = settings.geminiModel || "gemini-2.5-flash";
+  const model = settings.geminiModel || "gemini-3.8-flash";
   const parts = [{ text: payload.prompt || "" }];
-  for (const imageDataUrl of (payload.imageDataUrls || []).slice(0, 8)) {
+  const imageList = payload.imageDataUrls || (payload.imageDataUrl ? [payload.imageDataUrl] : []);
+  for (const imageDataUrl of imageList.slice(0, 8)) {
     const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
     if (!match) continue;
     parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
@@ -32,7 +33,7 @@ async function runGemini(payload) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }
+        generationConfig: { temperature: 0.1, maxOutputTokens: 8192 }
       })
     }
   );

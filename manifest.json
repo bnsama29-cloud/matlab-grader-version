@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MATLAB Grader Study Companion",
-  "version": "2.1.0",
+  "version": "2.2.1",
   "description": "A learning-focused MATLAB Grader companion with question extraction and Gemini-powered guidance.",
   "permissions": [
     "storage",
@@ -11,7 +11,8 @@
   ],
   "host_permissions": [
     "https://grader.mathworks.com/*",
-    "https://generativelanguage.googleapis.com/*"
+    "https://generativelanguage.googleapis.com/*",
+    "<all_urls>"
   ],
   "background": {
     "service_worker": "background.js"
@@ -26,13 +27,17 @@
   "content_scripts": [
     {
       "matches": [
-        "https://grader.mathworks.com/*"
+        "https://grader.mathworks.com/*",
+        "https://*.mathworks.com/*"
       ],
       "js": [
         "review.js",
         "content.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
     }
   ]
 }
