@@ -5,7 +5,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "MATLAB_CAPTURE_VISIBLE") {
     const windowId = sender.tab?.windowId;
     if (windowId === undefined) { sendResponse({ error: "Could not identify the Grader tab." }); return; }
-    chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 68 })
+    chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 55 })
       .then(dataUrl => sendResponse({ dataUrl }), error => sendResponse({ error: error.message }));
     return true;
   }
@@ -32,7 +32,7 @@ async function runGemini(payload) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }
+        generationConfig: { temperature: 0.1, maxOutputTokens: 8192 }
       })
     }
   );
