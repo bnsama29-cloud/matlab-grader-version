@@ -1,8 +1,8 @@
 (() => {
-  const childEditorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
+  const frameEditorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
   function childEditorFrom(target) {
     if (!(target instanceof Element)) return null;
-    const editor = target.closest(childEditorSelector);
+    const editor = target.closest(frameEditorSelector);
     if (!editor) return null;
     const r = editor.getBoundingClientRect();
     return r.width > 160 && r.height > 25 ? editor : null;
