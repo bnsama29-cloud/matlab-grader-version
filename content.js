@@ -248,10 +248,12 @@
         dock.hidden = false;
         setStatus("Generated script is ready in the panel; your existing editor contents were not changed.");
       } else {
-        let editorType = insertIntoEditor(script, editor);
-        if (!editorType && window.__matlabCompanionFrameWindow) {
+        let editorType = null;
+        if (window.__matlabCompanionFrameWindow) {
           window.__matlabCompanionFrameWindow.postMessage({ channel: "MATLAB_STUDY_COMPANION", type: "INSERT_GENERATED_SCRIPT", script }, "*");
           editorType = "iframe editor (insertion requested)";
+        } else {
+          editorType = insertIntoEditor(script, editor);
         }
         dock.hidden = !editorType;
         if (editorType) setStatus("Generated script inserted/requested for the " + editorType + ". Review it before running or submitting.");
