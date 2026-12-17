@@ -255,9 +255,9 @@
         } else {
           editorType = insertIntoEditor(script, editor);
         }
-        dock.hidden = !editorType;
-        if (editorType) setStatus("Generated script inserted/requested for the " + editorType + ". Review it before running or submitting.");
-        else setStatus("Could not identify the MATLAB editor. The script is ready in the panel; use Copy script.");
+        dock.hidden = false;
+        if (editorType) setStatus("Generated MATLAB code is ready below" + (editorType.includes("requested") ? "; automatic insertion may not be confirmed. Use Copy script if the editor did not change." : " and was inserted into the " + editorType + " editor.") + " Review it before running or submitting.");
+        else setStatus("Could not identify the MATLAB editor. The MATLAB code is displayed below; use Copy script.");
       }
       capturedImages = [];
       capturedAt = 0;
@@ -277,7 +277,8 @@
       window.__matlabCompanionFrameWindow = event.source;
       setTimeout(() => generateFromCapturedPage(null), 180);
     } else if (event.data.type === "SCRIPT_INSERT_RESULT") {
-      setStatus(event.data.kind ? "Generated script inserted into the embedded " + event.data.kind + " editor." : "Could not insert into embedded editor. Open the panel and use Copy script.", !event.data.kind);
+      dock.hidden = false;
+      setStatus(event.data.kind ? "Generated code is displayed below and inserted into the embedded " + event.data.kind + " editor." : "Automatic insertion failed. The generated MATLAB code is displayed below; use Copy script.", !event.data.kind);
     }
   });
   launcher.addEventListener("click", captureOnLauncherClick);
