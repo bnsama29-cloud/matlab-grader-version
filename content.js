@@ -42,6 +42,7 @@
   const editorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
   let busy = false;
   let lastEditor = null;
+  let lastFocusedEditor = null;
 
   function findEditorFrom(target) {
     if (!(target instanceof Element) || host.contains(target)) return null;
@@ -145,7 +146,7 @@
       setStatus("Captured " + images.length + " page section(s). Asking Gemini to solve the visible questions...");
       const prompt = [
         "You are an expert MATLAB tutor. Read every question and instruction from the attached screenshots of a MATLAB Grader assignment page. Solve all visible questions in order.",
-        "Return one complete MATLAB script suitable for pasting into the Grader Script editor. Preserve exact required variable names and output names stated in each question. Use clear section comments (%% Question 1, etc.). Include symbolic toolbox syntax only where explicitly required. Do not include markdown fences around the script. After the script, provide a concise explanation of important steps.",
+        "Return exactly one complete MATLAB script suitable for pasting into the Grader Script editor, and nothing else. Preserve exact required variable names and output names stated in each question. Use clear section comments (%% Question 1, etc.). Put brief explanations in MATLAB comments. Include symbolic toolbox syntax only where explicitly required. Do not include Markdown fences or prose outside the script.",
         "If any question is unreadable or cut off, state which question needs a clearer screenshot instead of inventing missing values.",
         "\nPAGE TEXT EXTRACTED FROM THE GRADER DOM:\n" + $("question").value
       ].join("\n");
@@ -191,11 +192,12 @@
     const type = insertIntoEditor(script, lastEditor);
     setStatus(type ? "Inserted into " + type + " editor." : "Editor not detected; use Copy script.", !type);
   };
-  document.addEventListener("pointerdown", event => {
+  document.addEventListener("focusin", event => {
     const editor = findEditorFrom(event.target);
-    if (editor && !busy) {
+    if (editor && !busy && editor !== lastFocusedEditor) {
+      lastFocusedEditor = editor;
       lastEditor = editor;
-      // Wait for Grader's editor to receive focus before starting the capture.
+      // Trigger once when the learner enters the Script editor, not on every cursor click.
       setTimeout(() => generateForEditor(editor), 250);
     }
   }, true);
