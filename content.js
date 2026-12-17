@@ -25,9 +25,9 @@
   dock.className = "dock";
   dock.hidden = true;
   dock.setAttribute("aria-label", "MATLAB Study Companion");
-  dock.innerHTML = `<div class="top"><div><strong>MATLAB Study Companion</strong><div class="muted">Click inside the Script editor to capture the question page and generate a MATLAB script.</div></div><button class="secondary" id="close">Minimize</button></div>
-  <div class="grid"><div><div class="top"><b>Detected question / page text</b><button class="secondary" id="refresh">Extract text</button></div><textarea id="question" style="min-height:120px" placeholder="Question text extracted from the page."></textarea><div class="actions"><button id="generate">Generate from current page</button><button class="secondary" id="clear">Clear</button></div></div>
-  <div><div class="top"><b>Generated MATLAB script</b><span class="muted">Review before using</span></div><textarea id="answer" class="answer" placeholder="Generated MATLAB code will appear here."></textarea><div class="actions"><button id="insert">Insert into Script editor</button><button class="secondary" id="copy">Copy script</button></div><p class="status" id="status" role="status" aria-live="polite">Ready. Click inside the Grader Script editor to start.</p></div></div>`;
+  dock.innerHTML = `<div class="top"><div><strong>MATLAB Study Companion</strong><div class="muted">Step 1: click the blue button to capture the questions. Step 2: click inside the Script editor to generate and insert the MATLAB code.</div></div><button class="secondary" id="close">Minimize</button></div>
+  <div class="grid"><div><b>Captured question text</b><textarea id="question" style="min-height:120px" placeholder="Page text will appear here."></textarea></div>
+  <div><b>Generated MATLAB script</b><textarea id="answer" class="answer" placeholder="Generated script appears here."></textarea><div class="actions"><button id="insert">Insert into Script editor</button><button class="secondary" id="copy">Copy script</button></div></div></div><p class="status" id="status" role="status" aria-live="polite">Ready. Click the blue button to capture all question sections.</p>`;
   root.append(style, launcher, dock);
   document.documentElement.append(host);
   const $ = id => root.getElementById(id);
@@ -41,7 +41,10 @@
   };
   const editorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
   let busy = false;
+  let capturing = false;
   let lastEditor = null;
+  let capturedImages = [];
+  let capturedAt = 0;
 
   function findEditorFrom(target) {
     if (!(target instanceof Element) || host.contains(target)) return null;
@@ -57,18 +60,18 @@
       const monaco = window.monaco?.editor?.getEditors?.().find(e => e.hasTextFocus?.() || e.getDomNode?.()?.contains(el) || el.contains?.(e.getDomNode?.()));
       if (monaco) return monaco.getValue();
     } catch (e) {}
-    try { const aceEl = el.closest?.(".ace_editor") || (el.classList.contains("ace_editor") ? el : null); const ace = aceEl?.env?.editor || (aceEl && window.ace?.edit?.(aceEl)); if (ace) return ace.getValue(); } catch (e) {}
-    try { const cm = el.CodeMirror || el.closest?.(".CodeMirror")?.CodeMirror; if (cm) return cm.getValue(); } catch (e) {}
-    const inner = el.querySelector?.(".cm-content");
+    try { const aceEl = el?.closest?.(".ace_editor") || (el?.classList?.contains("ace_editor") ? el : null); const ace = aceEl?.env?.editor || (aceEl && window.ace?.edit?.(aceEl)); if (ace) return ace.getValue(); } catch (e) {}
+    try { const cm = el?.CodeMirror || el?.closest?.(".CodeMirror")?.CodeMirror; if (cm) return cm.getValue(); } catch (e) {}
+    const inner = el?.querySelector?.(".cm-content");
     if (inner) return inner.innerText || "";
-    if (el.matches("textarea")) return el.value || "";
-    if (el.isContentEditable) return el.innerText || el.textContent || "";
+    if (el?.matches?.("textarea")) return el.value || "";
+    if (el?.isContentEditable) return el.innerText || el.textContent || "";
     return "";
   }
   function insertIntoEditor(value, preferred) {
     try {
       const editors = window.monaco?.editor?.getEditors?.() || [];
-      const monaco = editors.find(e => e.hasTextFocus?.()) || editors.find(e => preferred?.contains(e.getDomNode?.()));
+      const monaco = editors.find(e => e.hasTextFocus?.()) || editors.find(e => preferred?.contains(e.getDomNode?.()) || e.getDomNode?.()?.contains(preferred));
       if (monaco) { monaco.setValue(value); monaco.focus(); return "Monaco"; }
     } catch (e) {}
     try {
@@ -116,75 +119,102 @@
     const count = Math.max(1, Math.min(8, Math.ceil((maxY + viewport) / (viewport * 0.82))));
     const positions = count === 1 ? [0] : Array.from({ length: count }, (_, i) => Math.round(maxY * i / (count - 1)));
     const images = [];
+    capturing = true;
+    launcher.hidden = true;
+    dock.hidden = true;
     try {
-      for (const y of positions) {
-        window.scrollTo(0, y);
-        await wait(180);
+      for (let i = 0; i < positions.length; i++) {
+        window.scrollTo(0, positions[i]);
+        await wait(220);
         const result = await send({ type: "MATLAB_CAPTURE_VISIBLE" });
         if (result.error) throw new Error(result.error);
         if (result.dataUrl) images.push(result.dataUrl);
+        launcher.textContent = "Capturing questions " + (i + 1) + "/" + positions.length;
       }
     } finally {
       window.scrollTo(0, originalY);
-      await wait(100);
-      if (lastEditor?.isConnected) lastEditor.focus?.();
+      await wait(120);
+      launcher.hidden = false;
+      capturing = false;
     }
     return images;
   }
-  async function generateForEditor(editor) {
-    if (busy) return;
+  async function captureOnLauncherClick() {
+    if (capturing || busy) return;
+    launcher.disabled = true;
+    launcher.textContent = "Capturing questions...";
+    try {
+      capturedImages = await captureWholePage();
+      capturedAt = Date.now();
+      $("question").value = extractQuestionText();
+      dock.hidden = false;
+      launcher.textContent = "Questions captured — click Script";
+      setStatus("Captured " + capturedImages.length + " screenshot section(s). Now click inside the MATLAB Script editor.");
+    } catch (error) {
+      launcher.textContent = "MATLAB Study Companion";
+      dock.hidden = false;
+      setStatus("Screenshot capture failed: " + error.message, true);
+    } finally {
+      launcher.disabled = false;
+    }
+  }
+  async function generateFromCapturedPage(editor) {
+    if (busy || capturing) return;
+    if (!capturedImages.length) {
+      dock.hidden = false;
+      setStatus("First click the blue MATLAB Study Companion button to capture the questions.", true);
+      return;
+    }
     busy = true;
     lastEditor = editor;
-    dock.hidden = true; // Keep the companion overlay out of the screenshots.
+    const images = capturedImages.slice();
+    const questionText = $("question").value || extractQuestionText();
+    dock.hidden = true;
     launcher.hidden = true;
-    $("question").value = extractQuestionText();
-    $("answer").value = "";
-    setStatus("Capturing page sections. Keep this Grader tab open...");
     try {
-      const images = await captureWholePage();
-      dock.hidden = false;
-      setStatus("Captured " + images.length + " page section(s). Asking Gemini to solve the visible questions...");
+      setStatus("Script editor selected. Sending " + images.length + " captured screenshot section(s) to Gemini...");
       const prompt = [
-        "You are an expert MATLAB tutor. Read every question and instruction from the attached screenshots of a MATLAB Grader assignment page. Solve all visible questions in order.",
+        "You are an expert MATLAB tutor. Read every question and instruction from the attached screenshots of this MATLAB Grader assignment. Solve all visible questions in order.",
         "Return exactly one complete MATLAB script suitable for pasting into the Grader Script editor, and nothing else. Preserve exact required variable names and output names stated in each question. Use clear section comments (%% Question 1, etc.). Put brief explanations in MATLAB comments. Include symbolic toolbox syntax only where explicitly required. Do not include Markdown fences or prose outside the script.",
-        "If any question is unreadable or cut off, state which question needs a clearer screenshot instead of inventing missing values.",
-        "\nPAGE TEXT EXTRACTED FROM THE GRADER DOM:\n" + $("question").value
+        "If any question is unreadable or cut off, put a MATLAB comment identifying the question number and missing information; do not invent values.",
+        "\nPAGE TEXT EXTRACTED FROM THE GRADER DOM:\n" + questionText
       ].join("\n");
       const response = await send({ type: "MATLAB_GEMINI_REQUEST", payload: { prompt, imageDataUrls: images } });
       if (response.error) throw new Error(response.error);
       const result = (response.result || "").trim();
       const match = result.match(/```(?:matlab|octave)?\s*([\s\S]*?)```/i);
       const script = match ? match[1].trim() : result;
+      if (!script) throw new Error("Gemini returned an empty script.");
       $("answer").value = script;
       const existing = getEditorValue(editor).trim();
-      if (!script) throw new Error("Gemini returned an empty script.");
       if (existing && !confirm("The Script editor already contains code. Replace it with the generated script?")) {
-        setStatus("Generated script is ready in the panel; existing editor contents were not changed.");
+        dock.hidden = false;
+        setStatus("Generated script is ready in the panel; your existing editor contents were not changed.");
       } else {
         const editorType = insertIntoEditor(script, editor);
+        dock.hidden = !editorType;
         if (editorType) setStatus("Generated script inserted into the " + editorType + " editor. Review it before running or submitting.");
-        else setStatus("Could not detect the Grader editor API. The generated script is ready here; use Copy script to paste it.");
+        else setStatus("Could not identify the MATLAB editor. The script is ready in the panel; use Copy script.");
       }
+      capturedImages = [];
+      capturedAt = 0;
+      launcher.textContent = "MATLAB Study Companion";
     } catch (error) {
       dock.hidden = false;
       setStatus(error.message || "Could not generate a script.", true);
     } finally {
+      launcher.hidden = false;
       busy = false;
     }
   }
-  launcher.addEventListener("click", () => {
-    dock.hidden = !dock.hidden;
-    launcher.hidden = !dock.hidden;
-    if (!dock.hidden) $("question").value = extractQuestionText();
-  });
-  $("close").onclick = () => { dock.hidden = true; launcher.hidden = false; };
-  $("refresh").onclick = () => { $("question").value = extractQuestionText(); setStatus("Question text refreshed."); };
-  $("clear").onclick = () => { $("question").value = ""; $("answer").value = ""; setStatus("Panel cleared."); };
+  launcher.addEventListener("click", captureOnLauncherClick);
+  $("close").onclick = () => { dock.hidden = true; };
+  $("refresh").onclick = () => { $("question").value = extractQuestionText(); setStatus("Question text refreshed. Screenshots are unchanged; click the blue button again to recapture."); };
+  $("clear").onclick = () => { $("question").value = ""; $("answer").value = ""; capturedImages = []; capturedAt = 0; setStatus("Panel and captured screenshots cleared."); };
   $("copy").onclick = async () => {
     try { await navigator.clipboard.writeText($("answer").value); setStatus("Script copied."); }
     catch (e) { setStatus("Clipboard access failed.", true); }
   };
-  $("generate").onclick = () => generateForEditor(lastEditor || document.activeElement);
   $("insert").onclick = () => {
     const script = $("answer").value.trim();
     if (!script) return setStatus("Generate a script first.", true);
@@ -195,10 +225,13 @@
   };
   document.addEventListener("focusin", event => {
     const editor = findEditorFrom(event.target);
-    if (editor && !busy) {
+    if (editor && !busy && !capturing) {
       lastEditor = editor;
-      // focusin fires on entry to the editor, rather than on every cursor click.
-      setTimeout(() => generateForEditor(editor), 250);
+      setTimeout(() => generateFromCapturedPage(editor), 180);
     }
+  }, true);
+  document.addEventListener("pointerdown", event => {
+    const editor = findEditorFrom(event.target);
+    if (editor && !busy && !capturing) lastEditor = editor;
   }, true);
 })();
