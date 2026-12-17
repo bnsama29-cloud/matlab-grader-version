@@ -1,13 +1,17 @@
 {
   "manifest_version": 3,
   "name": "MATLAB Grader Study Companion",
-  "version": "1.0.0",
-  "description": "Review your own MATLAB attempt with local learning prompts.",
-  "content_scripts": [
-    {
-      "matches": ["https://grader.mathworks.com/*"],
-      "js": ["review.js", "content.js"],
-      "run_at": "document_idle"
-    }
-  ]
+  "version": "2.0.0",
+  "description": "A learning-focused MATLAB Grader companion with question extraction and Gemini-powered guidance.",
+  "permissions": ["storage", "sidePanel", "activeTab", "tabs"],
+  "host_permissions": ["https://grader.mathworks.com/*", "https://generativelanguage.googleapis.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open MATLAB Study Companion" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "options_page": "options.html",
+  "content_scripts": [{
+    "matches": ["https://grader.mathworks.com/*"],
+    "js": ["review.js", "content.js"],
+    "run_at": "document_idle"
+  }]
 }
