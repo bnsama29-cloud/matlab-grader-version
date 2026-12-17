@@ -1,8 +1,44 @@
-chrome.runtime.onInstalled.addListener(()=>{chrome.sidePanel?.setPanelBehavior?.({openPanelOnActionClick:true})});
-chrome.runtime.onMessage.addListener((m,s,reply)=>{
- if(m?.type==="MATLAB_OPEN_SIDE_PANEL"){if(s.tab?.windowId!==undefined){chrome.sidePanel.open({windowId:s.tab.windowId}).then(()=>reply({ok:true}),e=>reply({error:e.message}));return true}}
- if(m?.type==="MATLAB_GET_ACTIVE_TAB"){chrome.tabs.query({active:true,lastFocusedWindow:true}).then(t=>reply({tab:t[0]||null}));return true}
- if(m?.type==="MATLAB_CAPTURE_TAB"){chrome.tabs.query({active:true,lastFocusedWindow:true}).then(t=>chrome.tabs.captureVisibleTab(t[0].windowId,{format:"png"})).then(dataUrl=>reply({dataUrl}),e=>reply({error:e.message}));return true}
- if(m?.type==="MATLAB_GEMINI_REQUEST"){gemini(m.payload).then(result=>reply({result}),e=>reply({error:e.message}));return true}
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true });
 });
-async function gemini(p){const s=await chrome.storage.sync.get(["geminiApiKey","geminiModel"]),key=(s.geminiApiKey||"").trim();if(!key)throw Error("Add your Gemini API key in Settings first.");const model=s.geminiModel||"gemini-2.5-flash",parts=[{text:p.prompt||""}];if(p.imageDataUrl){const x=p.imageDataUrl.match(/^data:(image\/[\w.+-]+);base64,(.+)$/);if(!x)throw Error("Screenshot format not recognized.");parts.push({inline_data:{mime_type:x[1],data:x[2]}})}const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:.25,maxOutputTokens:4096}})});const d=await r.json();if(!r.ok)throw Error(d?.error?.message||"Gemini request failed");const out=(d.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("\n").trim();if(!out)throw Error("Gemini returned an empty response.");return out}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "MATLAB_CAPTURE_VISIBLE") {
+    const windowId = sender.tab?.windowId;
+    if (windowId === undefined) { sendResponse({ error: "Could not identify the Grader tab." }); return; }
+    chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 68 })
+      .then(dataUrl => sendResponse({ dataUrl }), error => sendResponse({ error: error.message }));
+    return true;
+  }
+  if (message?.type === "MATLAB_GEMINI_REQUEST") {
+    runGemini(message.payload).then(result => sendResponse({ result }), error => sendResponse({ error: error.message }));
+    return true;
+  }
+});
+async function runGemini(payload) {
+  const settings = await chrome.storage.sync.get(["geminiApiKey", "geminiModel"]);
+  const key = (settings.geminiApiKey || "").trim();
+  if (!key) throw new Error("Add your Gemini API key in extension Settings first.");
+  const model = settings.geminiModel || "gemini-2.5-flash";
+  const parts = [{ text: payload.prompt || "" }];
+  for (const imageDataUrl of (payload.imageDataUrls || []).slice(0, 8)) {
+    const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!match) continue;
+    parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+  }
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }
+      })
+    }
+  );
+  const data = await response.json();
+  if (!response.ok) throw new Error(data?.error?.message || "Gemini request failed (" + response.status + ").");
+  const text = (data.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
+  if (!text) throw new Error("Gemini returned an empty response.");
+  return text;
+}

@@ -1,49 +1,34 @@
 # MATLAB Grader Study Companion
 
-A Chrome Manifest V3 companion for MATLAB Grader pages on `grader.mathworks.com`.
+Chrome Manifest V3 companion for MATLAB Grader pages on `grader.mathworks.com`.
 
-## Features
+## Automatic screenshot-to-script workflow
 
-- Opens a wide, rectangular study dock along the bottom of the Grader page (instead of a small floating square card).
-- Extracts visible question text and mathematical notation where available; the question remains editable.
-- Generates step-by-step explanations, MATLAB approaches, illustrative solutions, debugging help, and test cases with Google's Gemini API.
-- Displays generated MATLAB code in a dedicated answer area with Copy and **Insert into MATLAB editor** actions.
-- Requires explicit confirmation before inserting code. Insertion replaces the current editor contents; review the code before saving or submitting.
-- Keeps the original `review.js` helper and `tests/review.test.js` intact.
+1. Open the MATLAB Grader assignment and arrange the page so the questions are visible.
+2. Click inside the MATLAB **Script** editor.
+3. The extension detects the editor interaction, captures the page in overlapping viewport sections (up to 8 captures), and restores the previous scroll position.
+4. The screenshots and extracted page text are sent to Gemini.
+5. Gemini generates one MATLAB script for the visible questions. The extension inserts it into the Script editor. If the editor already contains code, it asks before replacing it.
 
-## Install
+The extension never runs, saves, or submits the assignment automatically. Review generated code and verify it before using it. If the page is longer than the capture limit or content is hidden behind menus, the generated response may be incomplete; use a shorter zoom level or arrange the page to show the full question set.
 
-1. Open `chrome://extensions` in Chrome.
-2. Enable **Developer mode** and choose **Load unpacked**.
-3. Select this repository folder.
-4. Open the extension's options page (Extension details → Extension options) and enter a Gemini API key.
-5. Open a MATLAB Grader exercise. Click **MATLAB Study Companion** at the bottom-right of the page.
+## Manual fallback
 
-## Gemini API key
+Open the **MATLAB Study Companion** dock and use **Generate from current page**. You can copy the generated script if the Grader editor API cannot be detected.
 
-The key is stored in Chrome extension sync storage and sent directly to Google's Gemini API only when you request guidance. It is not stored in this repository. Do not commit API keys or share a browser profile containing a private key. The default model is Gemini 2.5 Flash; the options page also offers Gemini 2.5 Pro and Gemini 2.0 Flash.
+## Setup
 
-## Editor insertion
+1. Open `chrome://extensions`, enable Developer mode, and choose Load unpacked.
+2. Select this folder.
+3. Open Extension details → Extension options and add a Gemini API key.
+4. Open a MATLAB Grader assignment.
 
-The Insert button attempts to detect common web editors (Monaco, Ace, CodeMirror, and standard text editors). Some MATLAB Grader pages may use a different editor implementation or restrict programmatic editing. If insertion is unavailable, use **Copy answer** and paste manually. The extension never submits or saves a Grader attempt automatically.
+The API key is stored in Chrome sync storage and sent directly to Google's Gemini API only when you trigger generation. It is not committed to this repository.
 
-## Privacy and academic integrity
+## Existing checks
 
-Question text and any optional learner attempt are sent to Gemini only after the learner clicks Generate. No screenshot is captured in this in-page workflow. Review generated work, verify it in MATLAB, and follow your course's academic-integrity requirements. Generated answers are not guaranteed to pass hidden tests.
-
-## Existing tests
-
-With Node.js installed, run:
-
-```powershell
-node --test tests\review.test.js
-```
-
-The existing local review tests and review implementation are retained.
+The original `review.js` and `tests/review.test.js` are retained. Run `node --test tests\\review.test.js` with Node.js installed.
 
 ## Permissions
 
-- `storage`: store Gemini settings.
-- `sidePanel`: provide the optional Chrome side panel.
-- `activeTab` and `tabs`: active-tab operations.
-- Host access to MATLAB Grader and Google's Gemini API supports the companion features.
+`storage` stores the Gemini key and model choice; `tabs` captures visible page sections; `sidePanel` provides the optional Chrome side panel; host access is limited to MATLAB Grader and Google's Gemini API.
