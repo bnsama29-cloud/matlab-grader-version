@@ -2,28 +2,31 @@
 
 Chrome Manifest V3 companion for MATLAB Grader pages on `grader.mathworks.com`.
 
-## Automatic screenshot-to-script workflow
+## Exact two-click workflow
 
-1. Open the MATLAB Grader assignment and arrange the page so the questions are visible.
-2. Click inside the MATLAB **Script** editor.
-3. The extension detects the editor interaction, captures the page in overlapping viewport sections (up to 8 captures), and restores the previous scroll position.
-4. The screenshots and extracted page text are sent to Gemini.
-5. Gemini generates one MATLAB script for the visible questions. The extension inserts it into the Script editor. If the editor already contains code, it asks before replacing it.
+1. Open a MATLAB Grader assignment and arrange/zoom the page so the complete set of questions can be captured.
+2. Click the blue **MATLAB Study Companion** button at the bottom-right. The extension captures the page in up to 8 overlapping viewport screenshots, extracts visible page text, and restores the original scroll position. It does not call Gemini yet.
+3. Click inside the MATLAB Grader **Script** editor. That click triggers the Gemini request using the screenshots captured in step 2.
+4. Gemini returns one complete MATLAB script. The extension inserts it into the Script editor. If the editor already contains code, it asks before replacing it.
 
-The extension never runs, saves, or submits the assignment automatically. Review generated code and verify it before using it. If the page is longer than the capture limit or content is hidden behind menus, the generated response may be incomplete; use a shorter zoom level or arrange the page to show the full question set.
+The dock stays minimized after capture so it does not cover the Script editor. If capture fails, the companion opens and displays the error. If you click the Script editor before capturing, the companion asks you to click its blue button first.
 
-## Manual fallback
+## Important notes
 
-Open the **MATLAB Study Companion** dock and use **Generate from current page**. You can copy the generated script if the Grader editor API cannot be detected.
+- The capture is performed only after the user clicks the blue companion button.
+- Gemini is called only after the user clicks inside the Script editor.
+- The page is captured in viewport-sized sections, with an upper limit of 8 screenshots. If the assignment is longer, zoom out or arrange the page so all questions fit within those sections.
+- The extension does not run, save, or submit the assignment automatically.
+- If the editor API is not recognized on a particular Grader page, the generated script is shown in the companion panel for copying.
 
 ## Setup
 
 1. Open `chrome://extensions`, enable Developer mode, and choose Load unpacked.
 2. Select this folder.
 3. Open Extension details → Extension options and add a Gemini API key.
-4. Open a MATLAB Grader assignment.
+4. Open a MATLAB Grader assignment and follow the two-click workflow above.
 
-The API key is stored in Chrome sync storage and sent directly to Google's Gemini API only when you trigger generation. It is not committed to this repository.
+The API key is stored in Chrome sync storage and sent directly to Google's Gemini API only after the Script editor click triggers generation. It is not committed to this repository.
 
 ## Existing checks
 
