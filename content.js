@@ -1,4 +1,58 @@
 (() => {
+  const editorSelector = ".monaco-editor,.ace_editor,.CodeMirror,.cm-editor,textarea,[contenteditable='true'],[role='textbox']";
+  function childEditorFrom(target) {
+    if (!(target instanceof Element)) return null;
+    const editor = target.closest(editorSelector);
+    if (!editor) return null;
+    const r = editor.getBoundingClientRect();
+    return r.width > 160 && r.height > 25 ? editor : null;
+  }
+  function childInsert(script, preferred) {
+    try {
+      const editors = window.monaco?.editor?.getEditors?.() || [];
+      const editor = editors.find(e => e.hasTextFocus?.()) || editors.find(e => preferred?.contains(e.getDomNode?.()) || e.getDomNode?.()?.contains(preferred));
+      if (editor) { editor.setValue(script); editor.focus(); return "Monaco"; }
+    } catch (e) {}
+    try {
+      const aceEl = preferred?.closest?.(".ace_editor") || document.querySelector(".ace_editor");
+      const ace = aceEl?.env?.editor || (aceEl && window.ace?.edit?.(aceEl));
+      if (ace) { ace.setValue(script, -1); ace.focus(); return "Ace"; }
+    } catch (e) {}
+    try {
+      const cmEl = preferred?.closest?.(".CodeMirror") || document.querySelector(".CodeMirror");
+      if (cmEl?.CodeMirror) { cmEl.CodeMirror.setValue(script); cmEl.CodeMirror.focus(); return "CodeMirror"; }
+    } catch (e) {}
+    const target = preferred?.matches?.("textarea,[contenteditable='true']") ? preferred : preferred?.querySelector?.("textarea,[contenteditable='true']");
+    if (target && !target.disabled && !target.readOnly) {
+      target.focus();
+      if (target.isContentEditable) target.textContent = script;
+      else {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+        if (setter) setter.call(target, script); else target.value = script;
+      }
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+      return "text editor";
+    }
+    return null;
+  }
+  if (window !== window.top) {
+    let focusedEditor = null;
+    document.addEventListener("pointerdown", event => {
+      const editor = childEditorFrom(event.target);
+      if (!editor) return;
+      focusedEditor = editor;
+      window.top.postMessage({ channel: "MATLAB_STUDY_COMPANION", type: "SCRIPT_EDITOR_CLICK" }, "*");
+    }, true);
+    window.addEventListener("message", event => {
+      if (event.source !== window.top || event.data?.channel !== "MATLAB_STUDY_COMPANION") return;
+      if (event.data.type === "INSERT_GENERATED_SCRIPT") {
+        const kind = childInsert(event.data.script, focusedEditor);
+        window.top.postMessage({ channel: "MATLAB_STUDY_COMPANION", type: "SCRIPT_INSERT_RESULT", kind: kind || "" }, "*");
+      }
+    });
+    return;
+  }
   const hostId = "matlab-grader-study-companion";
   if (document.getElementById(hostId)) return;
   const host = document.createElement("div");
@@ -116,11 +170,10 @@
     const originalY = window.scrollY;
     const viewport = Math.max(400, window.innerHeight);
     const maxY = Math.max(0, document.documentElement.scrollHeight - viewport);
-    const count = Math.max(1, Math.min(8, Math.ceil((maxY + viewport) / (viewport * 0.82))));
+    const count = Math.max(1, Math.min(6, Math.ceil((maxY + viewport) / (viewport * 0.92))));
     const positions = count === 1 ? [0] : Array.from({ length: count }, (_, i) => Math.round(maxY * i / (count - 1)));
     const images = [];
     capturing = true;
-    launcher.hidden = true;
     dock.hidden = true;
     try {
       for (let i = 0; i < positions.length; i++) {
@@ -129,7 +182,7 @@
         const result = await send({ type: "MATLAB_CAPTURE_VISIBLE" });
         if (result.error) throw new Error(result.error);
         if (result.dataUrl) images.push(result.dataUrl);
-        launcher.textContent = "Capturing questions " + (i + 1) + "/" + positions.length;
+        launcher.textContent = "Capturing " + (i + 1) + "/" + positions.length + "...";
       }
     } finally {
       window.scrollTo(0, originalY);
@@ -170,9 +223,13 @@
     const images = capturedImages.slice();
     const questionText = $("question").value || extractQuestionText();
     dock.hidden = true;
-    launcher.hidden = true;
+    launcher.disabled = true;
+    launcher.textContent = "Gemini: reading " + images.length + " images...";
     try {
+      dock.hidden = false;
       setStatus("Script editor selected. Sending " + images.length + " captured screenshot section(s) to Gemini...");
+      dock.hidden = true;
+      launcher.textContent = "Gemini: analysing questions...";
       const prompt = [
         "You are an expert MATLAB tutor. Read every question and instruction from the attached screenshots of this MATLAB Grader assignment. Solve all visible questions in order.",
         "Return exactly one complete MATLAB script suitable for pasting into the Grader Script editor, and nothing else. Preserve exact required variable names and output names stated in each question. Use clear section comments (%% Question 1, etc.). Put brief explanations in MATLAB comments. Include symbolic toolbox syntax only where explicitly required. Do not include Markdown fences or prose outside the script.",
@@ -191,9 +248,13 @@
         dock.hidden = false;
         setStatus("Generated script is ready in the panel; your existing editor contents were not changed.");
       } else {
-        const editorType = insertIntoEditor(script, editor);
+        let editorType = insertIntoEditor(script, editor);
+        if (!editorType && window.__matlabCompanionFrameWindow) {
+          window.__matlabCompanionFrameWindow.postMessage({ channel: "MATLAB_STUDY_COMPANION", type: "INSERT_GENERATED_SCRIPT", script }, "*");
+          editorType = "iframe editor (insertion requested)";
+        }
         dock.hidden = !editorType;
-        if (editorType) setStatus("Generated script inserted into the " + editorType + " editor. Review it before running or submitting.");
+        if (editorType) setStatus("Generated script inserted/requested for the " + editorType + ". Review it before running or submitting.");
         else setStatus("Could not identify the MATLAB editor. The script is ready in the panel; use Copy script.");
       }
       capturedImages = [];
@@ -203,10 +264,20 @@
       dock.hidden = false;
       setStatus(error.message || "Could not generate a script.", true);
     } finally {
-      launcher.hidden = false;
+      launcher.disabled = false;
+      launcher.textContent = "MATLAB Study Companion";
       busy = false;
     }
   }
+  window.addEventListener("message", event => {
+    if (event.data?.channel !== "MATLAB_STUDY_COMPANION") return;
+    if (event.data.type === "SCRIPT_EDITOR_CLICK") {
+      window.__matlabCompanionFrameWindow = event.source;
+      setTimeout(() => generateFromCapturedPage(null), 180);
+    } else if (event.data.type === "SCRIPT_INSERT_RESULT") {
+      setStatus(event.data.kind ? "Generated script inserted into the embedded " + event.data.kind + " editor." : "Could not insert into embedded editor. Open the panel and use Copy script.", !event.data.kind);
+    }
+  });
   launcher.addEventListener("click", captureOnLauncherClick);
   $("close").onclick = () => { dock.hidden = true; };
   $("refresh").onclick = () => { $("question").value = extractQuestionText(); setStatus("Question text refreshed. Screenshots are unchanged; click the blue button again to recapture."); };
