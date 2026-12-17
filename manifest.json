@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MATLAB Grader Study Companion",
-  "version": "2.1.4",
+  "version": "2.2.0",
   "description": "A learning-focused MATLAB Grader companion with question extraction and Gemini-powered guidance.",
   "permissions": [
     "storage",
@@ -33,7 +33,9 @@
         "review.js",
         "content.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
     }
   ]
 }
